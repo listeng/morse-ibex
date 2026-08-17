@@ -1137,16 +1137,16 @@ function mountKeyPad(host, { onChar, onSpace, onLive }) {
 
   if (store.settings.keyMode === "iambic") {
     const row = h("div", { class: "paddles" });
-    const left = h("button", { class: "pad paddle", type: "button" }, h("b", {}, "·"), h("span", {}, t("ditLeft")));
-    const right = h("button", { class: "pad paddle", type: "button" }, h("b", {}, "−"), h("span", {}, t("dahRight")));
+    const left = h("div", { class: "pad paddle", role: "button", tabindex: "0" }, h("b", {}, "·"), h("span", {}, t("ditLeft")));
+    const right = h("div", { class: "pad paddle", role: "button", tabindex: "0" }, h("b", {}, "−"), h("span", {}, t("dahRight")));
     row.append(left, right);
     host.append(row);
     engine.bindPaddle(left, "dit");
     engine.bindPaddle(right, "dah");
   } else {
     const pad = h(
-      "button",
-      { class: "pad straight", type: "button", tabindex: "-1" },
+      "div",
+      { class: "pad straight", role: "button", tabindex: "-1" },
       h("div", { class: "pad-title" }, t("tapHere")),
       h("div", { class: "pad-sub" }, t("holdToKey"))
     );

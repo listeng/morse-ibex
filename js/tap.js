@@ -162,53 +162,57 @@ export class TapEngine {
   /* pointer helpers for UI */
 
   bindStraight(el) {
-    const down = (e) => {
-      e.preventDefault();
-      el.setPointerCapture?.(e.pointerId);
-      this.straightDown();
-      el.classList.add("is-down");
-    };
-    const up = (e) => {
-      e.preventDefault();
-      this.straightUp();
-      el.classList.remove("is-down");
-    };
-    el.addEventListener("pointerdown", down);
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
-    el.addEventListener("lostpointercapture", () => {
-      if (this.downAt) this.straightUp();
-      el.classList.remove("is-down");
-    });
-    el.addEventListener("contextmenu", (e) => e.preventDefault());
-    return () => {
-      el.removeEventListener("pointerdown", down);
-      el.removeEventListener("pointerup", up);
-      el.removeEventListener("pointercancel", up);
-    };
+    return this._bindHold(el, () => this.straightDown(), () => this.straightUp());
   }
 
   bindPaddle(el, side) {
+    return this._bindHold(
+      el,
+      () => {
+        this.audio.ensure();
+        this.paddle(side, true);
+      },
+      () => this.paddle(side, false)
+    );
+  }
+
+  /** 按住发码：挡住系统长按选字 / 呼出菜单，避免 pointer 被取消。 */
+  _bindHold(el, onDown, onUp) {
     const down = (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
-      this.audio.ensure();
-      el.setPointerCapture?.(e.pointerId);
-      this.paddle(side, true);
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+      onDown(e);
       el.classList.add("is-down");
     };
-    const up = (e) => {
-      e.preventDefault();
-      this.paddle(side, false);
+    const finish = (e) => {
+      e?.preventDefault?.();
+      onUp(e);
       el.classList.remove("is-down");
     };
+    const block = (e) => e.preventDefault();
     el.addEventListener("pointerdown", down);
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
-    el.addEventListener("lostpointercapture", () => {
-      this.paddle(side, false);
-      el.classList.remove("is-down");
-    });
-    el.addEventListener("contextmenu", (e) => e.preventDefault());
+    el.addEventListener("pointerup", finish);
+    el.addEventListener("pointercancel", finish);
+    el.addEventListener("lostpointercapture", finish);
+    el.addEventListener("contextmenu", block);
+    el.addEventListener("selectstart", block);
+    el.addEventListener("dragstart", block);
+    el.addEventListener("touchstart", block, { passive: false });
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointerup", finish);
+      el.removeEventListener("pointercancel", finish);
+      el.removeEventListener("lostpointercapture", finish);
+      el.removeEventListener("contextmenu", block);
+      el.removeEventListener("selectstart", block);
+      el.removeEventListener("dragstart", block);
+      el.removeEventListener("touchstart", block);
+    };
   }
 }
 
