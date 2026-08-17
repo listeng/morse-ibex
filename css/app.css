@@ -20,7 +20,7 @@
   font-weight: 400 700;
   font-display: swap;
   src: url("../fonts/jetbrains-mono-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+2423, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: "JetBrains Mono";
@@ -53,7 +53,7 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   --font: "Sora", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
-  --mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols 2", monospace;
 }
 
 * { box-sizing: border-box; }
@@ -250,6 +250,8 @@ h1 {
   font-size: 18px;
   letter-spacing: 0.08em;
   margin-top: 2px;
+  line-height: 1.35;
+  word-break: break-word;
 }
 .level-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mini-btn {
@@ -419,6 +421,11 @@ h1 {
   font-size: clamp(28px, 9vw, 48px);
   letter-spacing: 0.18em;
   color: var(--amber-2);
+}
+.face-ch.long {
+  font-size: clamp(22px, 7vw, 40px);
+  letter-spacing: 0.02em;
+  min-height: 48px;
 }
 .face-code {
   font-family: var(--mono);
@@ -744,6 +751,12 @@ input[type="range"]::-webkit-slider-thumb {
   background: var(--amber);
 }
 .tx-ch.miss { color: var(--faint); }
+.tx-gap, .morse-gap {
+  color: var(--faint);
+  letter-spacing: 0;
+  padding: 0 1px;
+  font-weight: 500;
+}
 .row-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .row-btns .btn { flex: 1; }
 
@@ -776,6 +789,76 @@ input[type="range"]::-webkit-slider-thumb {
 .dict-ch { font-family: var(--mono); font-size: 22px; font-weight: 700; }
 .dict-code { font-family: var(--mono); color: var(--amber); letter-spacing: 0.12em; font-size: 13px; }
 .dict-acc { color: var(--faint); font-size: 11px; }
+.dict-grid.phrases { grid-template-columns: 1fr 1fr; }
+.dict-tile.phrase {
+  justify-items: start;
+  text-align: left;
+  padding: 12px 14px;
+  gap: 5px;
+}
+.dict-tile.phrase .dict-ch { font-size: 16px; }
+.dict-tile.phrase .dict-code {
+  width: 100%;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  word-break: normal;
+  text-align: left;
+}
+.morse-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35em;
+  row-gap: 0.15em;
+}
+.morse-word { white-space: nowrap; }
+.morse-sep { color: var(--faint); flex: 0 0 auto; }
+.dict-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dict-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--amber-2);
+  border: 1px solid rgba(240, 162, 2, 0.35);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+.dict-tile.fused { border-color: rgba(240, 162, 2, 0.35); }
+.dict-mean { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.dict-free .hint { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.dict-decode {
+  margin-top: 14px;
+  min-height: 52px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  word-break: break-word;
+}
+.dict-decode.empty { color: var(--faint); font-weight: 500; font-size: 14px; }
+.choice-pad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.choice-btn {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 10px;
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.choice-btn:active { transform: scale(0.97); }
+.choice-btn.ok { border-color: var(--green); color: var(--green); }
+.choice-btn.bad { border-color: var(--red); color: var(--red); }
+.miss-box b { width: auto; min-width: 22px; }
 
 /* ---------- result / buttons ---------- */
 .result-hero { text-align: center; padding: 12px 0 8px; }

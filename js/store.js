@@ -24,6 +24,18 @@ function emptyTrack() {
   return { unlocked: 1, levels: {} };
 }
 
+/** Old max was 17; passing it now unlocks the new traffic stages. */
+function promoteUnlock(track) {
+  if (!track || track.unlocked !== 17) return track;
+  const keys = ["17-receive", "17-send", "17-listen", "17-tap"];
+  const passed = keys.some((k) => {
+    const rec = track.levels?.[k];
+    return rec && ((rec.stars || 0) > 0 || (rec.accuracy || 0) >= 0.8);
+  });
+  if (passed) track.unlocked = 18;
+  return track;
+}
+
 /** Old builds stored `due` as a Date.now() timestamp (~1.7e12). */
 function migrateSrs(srs, sessions) {
   const out = {};
@@ -77,6 +89,8 @@ export class Store {
           et: { ...emptyTrack(), ...(progress.et || {}) },
         };
       }
+      progress.koch = promoteUnlock(progress.koch);
+      progress.et = promoteUnlock(progress.et);
 
       const sessions = data.sessions || 0;
       const srs = migrateSrs(data.srs || {}, sessions);

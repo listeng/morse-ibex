@@ -6,6 +6,8 @@ import {
   getLevels,
   getLevel,
   charsUpTo,
+  itemsUpTo,
+  lessonItems,
   levelCount,
   QCODES,
   CW_WORDS,
@@ -13,9 +15,17 @@ import {
   DIGITS,
   PUNCT,
   EXTRAS,
+  PHRASEBOOK,
+  phraseGloss,
+  PROSIGN_CODES,
   KB_LETTERS,
   KB_SYMBOLS,
   prettyMorse,
+  prettyItem,
+  prettyItemWords,
+  LETTER_GAP,
+  decodeMorseText,
+  isMultiItem,
   pick,
   shuffle,
   randomGroup,
@@ -139,6 +149,8 @@ function normalizeMode(mode) {
 
 function stageSubtitle(stage) {
   if (stage.id === "nums") return t("stageNums");
+  if (stage.id === "traffic") return t("stageTraffic");
+  if (stage.id === "onair") return t("stageOnAir");
   if (store.method() === "et") return t("stageMirror");
   return t("stageLetters");
 }
@@ -315,7 +327,7 @@ function renderLevels() {
           { class: "level-main" },
           open ? starsRow(stars) : h("span", { class: "lock-badge" }, icon("lock"), t("locked")),
           h("div", { class: "level-name" }, `Level ${lv.id}`),
-          h("div", { class: "level-chars" }, lv.chars.join("  ·  "))
+          h("div", { class: "level-chars" }, lessonItems(lv).join("  ·  "))
         ),
         open
           ? h(
@@ -355,17 +367,22 @@ function buildLesson(levelId) {
     const w = store.weakChars(12).map((x) => x.ch);
     const due = store.dueChars(null, 12);
     const pool = [...new Set([...w, ...due])];
-    const chars = pool.length ? pool : charsUpTo(store.unlocked, store.method());
-    return shuffle(chars.flatMap((ch) => [
-      { kind: "test", ch, scored: true, phase: "mix" },
-      { kind: "test", ch, scored: true, phase: "mix" },
-    ]));
+    const chars = pool.length ? pool : itemsUpTo(store.unlocked, store.method());
+    return attachChoices(
+      shuffle(chars.flatMap((ch) => [
+        { kind: "test", ch, scored: true, phase: "mix" },
+        { kind: "test", ch, scored: true, phase: "mix" },
+      ])),
+      chars
+    );
   }
 
   const method = store.method();
-  const newest = getLevel(levelId, method)?.chars || [];
-  const pool = charsUpTo(levelId, method);
+  const level = getLevel(levelId, method);
+  const newest = lessonItems(level);
+  const pool = itemsUpTo(levelId, method);
   const old = pool.filter((c) => !newest.includes(c));
+  const itemLevel = Boolean(level?.items);
   const steps = [];
 
   for (const ch of newest) {
@@ -385,9 +402,14 @@ function buildLesson(levelId) {
     const misses = store.missBankChars(old, 4).filter((c) => !due.includes(c));
     const reviewSet = [...due, ...misses].slice(0, 5);
 
-    if (store.settings.reviewMode === "koch") {
+    if (store.settings.reviewMode === "koch" && !itemLevel) {
       steps.push(
         ...shuffle(old.map((ch) => ({ kind: "test", ch, scored: true, phase: "reviewPrev" })))
+      );
+    } else if (store.settings.reviewMode === "koch" && itemLevel) {
+      const bag = [...new Set([...reviewSet, ...shuffle(old)])].slice(0, 8);
+      steps.push(
+        ...shuffle(bag.map((ch) => ({ kind: "test", ch, scored: true, phase: "reviewPrev" })))
       );
     } else if (reviewSet.length) {
       steps.push(
@@ -403,9 +425,11 @@ function buildLesson(levelId) {
     }
 
     const mixBag =
-      store.settings.reviewMode === "koch"
+      store.settings.reviewMode === "koch" && !itemLevel
         ? [...newest, ...old]
-        : [...new Set([...newest, ...reviewSet])];
+        : [...new Set([...newest, ...(itemLevel && store.settings.reviewMode === "koch"
+            ? [...reviewSet, ...shuffle(old)].slice(0, 8)
+            : reviewSet)])];
     let last = null;
     for (let i = 0; i < 6; i++) {
       const bag = newest.length && Math.random() < 0.5 ? newest : mixBag.length ? mixBag : newest;
@@ -414,6 +438,16 @@ function buildLesson(levelId) {
       last = ch;
       steps.push({ kind: "test", ch, scored: true, phase: "mix" });
     }
+  }
+  return attachChoices(steps, pool);
+}
+
+function attachChoices(steps, pool) {
+  const multi = (pool || []).filter((c) => isMultiItem(c));
+  for (const step of steps) {
+    if (!isMultiItem(step.ch)) continue;
+    const others = shuffle(multi.filter((c) => c !== step.ch)).slice(0, 3);
+    step.choices = shuffle([step.ch, ...others]);
   }
   return steps;
 }
@@ -452,7 +486,8 @@ function renderQuiz(levelId, rawMode) {
     locked: false,
     kbPage: "letters",
     hinted: false,
-    pool: isWeak ? level.chars : charsUpTo(levelId, store.method()),
+    pool: isWeak ? level.chars : itemsUpTo(levelId, store.method()),
+    sendBuf: "",
   };
 
   const page = h("div", { class: "page quiz-page" });
@@ -479,6 +514,8 @@ function renderQuiz(levelId, rawMode) {
   const onKey = (e) => {
     if (quiz?.mode !== "receive" || quiz.locked) return;
     if (e.target.closest("input, textarea")) return;
+    const step = quiz.steps[quiz.i];
+    if (step && isMultiItem(step.ch)) return;
     const ch = eventToChar(e);
     if (!ch) return;
     e.preventDefault();
@@ -522,6 +559,7 @@ function showStep() {
   quiz.hinted = false;
   quiz.misses = 0;
   quiz.recorded = false;
+  quiz.sendBuf = "";
   quiz.qStart = performance.now();
 
   paintFace(step);
@@ -531,18 +569,33 @@ function showStep() {
 
 function faceText(step) {
   if (quiz.hinted) {
-    return { main: step.ch, sub: prettyMorse(MORSE[step.ch] || ""), dim: false };
+    return { main: step.ch, sub: prettyItem(step.ch), dim: false };
   }
   if (step.kind === "intro-letter") {
     return { main: step.ch, sub: "", dim: false };
   }
   if (step.kind === "intro-code") {
-    return { main: prettyMorse(MORSE[step.ch] || ""), sub: step.ch, dim: false, asCode: true };
+    return { main: prettyItem(step.ch), sub: step.ch, dim: false, asCode: true };
   }
   if (quiz.mode === "send") {
     return { main: step.ch, sub: "", dim: false };
   }
   return { main: "?", sub: "", dim: true };
+}
+
+function morseLine(item) {
+  const words = prettyItemWords(item);
+  const nodes = [];
+  words.forEach((word, i) => {
+    if (i) nodes.push(h("span", { class: "morse-sep" }, "/"));
+    const bits = [];
+    String(word).split(LETTER_GAP).forEach((part, j) => {
+      if (j) bits.push(h("span", { class: "morse-gap" }, LETTER_GAP));
+      if (part) bits.push(part);
+    });
+    nodes.push(h("span", { class: "morse-word" }, ...bits));
+  });
+  return nodes;
 }
 
 function paintFace(step) {
@@ -553,9 +606,18 @@ function paintFace(step) {
   stage.innerHTML = "";
   const prompt =
     quiz.mode === "send" ? t("sendHint") : step.kind === "test" ? t("hearHint") : t("tapHint");
+  const long = String(face.main || "").length > 4;
+  const main = face.asCode ? morseLine(step.ch) : [face.main || " "];
+  const sub = quiz.hinted ? morseLine(step.ch) : [face.sub || " "];
   stage.append(
-    h("div", { class: `face-ch ${face.dim ? "dim" : ""} ${face.asCode ? "as-code" : ""}` }, face.main || " "),
-    h("div", { class: "face-code" }, face.sub || " "),
+    h(
+      "div",
+      {
+        class: `face-ch ${face.dim ? "dim" : ""} ${face.asCode ? "as-code morse-line" : ""} ${long ? "long" : ""}`,
+      },
+      ...main
+    ),
+    h("div", { class: `face-code${quiz.hinted ? " morse-line" : ""}` }, ...sub),
     h("p", { class: "prompt" }, prompt)
   );
 }
@@ -566,13 +628,19 @@ function onHint() {
   paintFace(quiz.steps[quiz.i]);
 }
 
-async function replayStep() {
-  if (!quiz) return;
-  const step = quiz.steps[quiz.i];
+async function playItem(item) {
   audio.stop();
   await audio.ensure();
   audio.abort = false;
-  await audio.playPattern(MORSE[step.ch] || "");
+  const fused = PROSIGN_CODES[item];
+  if (fused) await audio.playPattern(fused);
+  else if (isMultiItem(item)) await audio.playText(item);
+  else await audio.playPattern(MORSE[item] || "");
+}
+
+async function replayStep() {
+  if (!quiz) return;
+  await playItem(quiz.steps[quiz.i].ch);
 }
 
 function mountInput(step) {
@@ -587,6 +655,10 @@ function mountInput(step) {
     if (b) b.textContent = t("waiting");
   }
   if (quiz.mode === "receive") {
+    if (isMultiItem(step.ch)) {
+      dock.append(renderChoicePad(step));
+      return;
+    }
     dock.append(
       renderKeyboard({
         page: quiz.kbPage,
@@ -609,6 +681,26 @@ function mountInput(step) {
       if (el) el.textContent = buf ? prettyMorse(buf) : t("waiting");
     },
   });
+}
+
+function renderChoicePad(step) {
+  const opts = step.choices?.length ? step.choices : [step.ch];
+  return h(
+    "div",
+    { class: "choice-pad" },
+    opts.map((ch) =>
+      h(
+        "button",
+        {
+          class: "choice-btn",
+          type: "button",
+          "data-ch": ch,
+          onclick: () => answerReceive(ch),
+        },
+        ch
+      )
+    )
+  );
 }
 
 function renderKeyboard({
@@ -659,7 +751,9 @@ function renderKeyboard({
 }
 
 function flashKey(ch, cls) {
-  const btn = document.querySelector(`.kb-key[data-ch="${cssEscape(ch)}"]`);
+  const btn = document.querySelector(
+    `.kb-key[data-ch="${cssEscape(ch)}"], .choice-btn[data-ch="${cssEscape(ch)}"]`
+  );
   if (btn) {
     btn.classList.add(cls);
     setTimeout(() => btn.classList.remove(cls), 450);
@@ -724,8 +818,40 @@ function answerReceive(ch) {
 function answerSend(decoded, pattern) {
   if (!quiz || quiz.locked || quiz.mode !== "send") return;
   const step = quiz.steps[quiz.i];
-  const ok = decoded === step.ch;
   const live = document.getElementById("live-pat");
+  const fused = PROSIGN_CODES[step.ch];
+  if (fused) {
+    const ok = String(pattern || "").replace(/\s+/g, "") === fused;
+    if (live) {
+      live.parentElement.classList.remove("ok", "bad");
+      live.parentElement.classList.add(ok ? "ok" : "bad");
+      live.textContent = ok ? `${prettyMorse(pattern)}  →  ${step.ch}` : prettyMorse(pattern);
+    }
+    handleAnswer(ok, decoded || pattern);
+    return;
+  }
+  if (isMultiItem(step.ch)) {
+    if (!decoded) {
+      handleAnswer(false, pattern);
+      return;
+    }
+    quiz.sendBuf = (quiz.sendBuf || "") + decoded;
+    const target = String(step.ch).toUpperCase().replace(/\s+/g, "");
+    const got = quiz.sendBuf.replace(/\s+/g, "");
+    if (live) {
+      live.parentElement.classList.remove("ok", "bad");
+      live.textContent = quiz.sendBuf;
+    }
+    if (got === target) {
+      if (live) live.parentElement.classList.add("ok");
+      handleAnswer(true, quiz.sendBuf);
+    } else if (!target.startsWith(got)) {
+      if (live) live.parentElement.classList.add("bad");
+      handleAnswer(false, quiz.sendBuf);
+    }
+    return;
+  }
+  const ok = decoded === step.ch;
   if (live) {
     live.parentElement.classList.remove("ok", "bad");
     live.parentElement.classList.add(ok ? "ok" : "bad");
@@ -833,7 +959,7 @@ function renderResult() {
                 "li",
                 {},
                 h("b", {}, a.ch),
-                h("span", {}, prettyMorse(MORSE[a.ch])),
+                h("span", { class: "morse-line" }, ...morseLine(a.ch)),
                 h("em", {}, `${t("yourAnswer")} ${a.pick || "—"}`)
               )
             )
@@ -1161,8 +1287,13 @@ function paintTxPreview(activeIdx = -1) {
   }
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i];
-    const code =
-      ch === " " || ch === "\n" || ch === "\t" ? "/" : prettyMorse(MORSE[ch] || "");
+    const prev = chars[i - 1];
+    const isSep = ch === " " || ch === "\n" || ch === "\t";
+    const prevSep = !prev || prev === " " || prev === "\n" || prev === "\t";
+    if (i && !isSep && !prevSep) {
+      el.append(h("span", { class: "tx-gap" }, LETTER_GAP));
+    }
+    const code = isSep ? "/" : prettyMorse(MORSE[ch] || "");
     el.append(
       h(
         "span",
@@ -1371,6 +1502,8 @@ function renderDict() {
         ["digit", t("digits")],
         ["punct", t("punct")],
         ["extras", t("extras")],
+        ["phrase", t("phrases")],
+        ["free", t("freeText")],
       ].map(([id, label]) =>
         h(
           "button",
@@ -1385,7 +1518,43 @@ function renderDict() {
           label
         )
       )
-    ),
+    )
+  );
+  if (filter === "free") {
+    page.append(renderDictFree());
+    return page;
+  }
+  if (filter === "phrase") {
+    const lang = store.lang();
+    page.append(
+      h(
+        "div",
+        { class: "dict-grid phrases" },
+        PHRASEBOOK.map((item) => {
+          const fused = Boolean(PROSIGN_CODES[item]);
+          const mean = phraseGloss(item, lang);
+          return h(
+            "button",
+            {
+              class: `dict-tile phrase ${fused ? "fused" : ""}`,
+              type: "button",
+              onclick: () => playItem(item),
+            },
+            h(
+              "span",
+              { class: "dict-head" },
+              h("span", { class: "dict-ch" }, item),
+              fused ? h("span", { class: "dict-tag" }, t("prosignFused")) : null
+            ),
+            h("span", { class: "dict-code morse-line" }, ...morseLine(item)),
+            mean ? h("span", { class: "dict-mean" }, mean) : null
+          );
+        })
+      )
+    );
+    return page;
+  }
+  page.append(
     h(
       "div",
       { class: "dict-grid" },
@@ -1396,7 +1565,7 @@ function renderDict() {
           {
             class: `dict-tile ${acc != null && acc < 0.75 ? "weak" : ""}`,
             type: "button",
-            onclick: () => playChar(ch),
+            onclick: () => playItem(ch),
           },
           h("span", { class: "dict-ch" }, ch),
           h("span", { class: "dict-code" }, prettyMorse(MORSE[ch])),
@@ -1408,11 +1577,63 @@ function renderDict() {
   return page;
 }
 
-async function playChar(ch) {
-  audio.stop();
-  await audio.ensure();
-  audio.abort = false;
-  await audio.playPattern(MORSE[ch] || "");
+function renderDictFree() {
+  const draft = renderDict._morse || "";
+  const out = renderDict._decoded || "";
+  const box = h("section", { class: "panel dict-free" });
+  const input = h("textarea", {
+    class: "text-play-in",
+    id: "morse-in",
+    rows: "4",
+    placeholder: t("freeTextPh"),
+    spellcheck: "false",
+    autocapitalize: "off",
+    autocomplete: "off",
+    oninput: (e) => {
+      renderDict._morse = e.target.value;
+    },
+  });
+  input.value = draft;
+  const result = h(
+    "div",
+    { class: `dict-decode ${out ? "" : "empty"}`, id: "morse-out" },
+    out || t("freeTextEmpty")
+  );
+  const translate = () => {
+    const raw = document.getElementById("morse-in")?.value || "";
+    renderDict._morse = raw;
+    const text = decodeMorseText(raw);
+    renderDict._decoded = text;
+    const el = document.getElementById("morse-out");
+    if (el) {
+      el.textContent = text || t("freeTextEmpty");
+      el.classList.toggle("empty", !text);
+    }
+  };
+  box.append(
+    h("p", { class: "hint" }, t("freeTextHint")),
+    input,
+    h(
+      "div",
+      { class: "row-btns" },
+      h("button", { class: "btn primary", type: "button", onclick: translate }, t("translate")),
+      h(
+        "button",
+        {
+          class: "btn",
+          type: "button",
+          onclick: async () => {
+            translate();
+            const text = renderDict._decoded;
+            if (text) await playItem(text);
+          },
+        },
+        t("play")
+      )
+    ),
+    result
+  );
+  return box;
 }
 
 /* ---------------- Settings ---------------- */
