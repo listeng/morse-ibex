@@ -563,6 +563,43 @@ h1 {
 .panel h3 { margin: 0 0 12px; font-size: 15px; letter-spacing: -0.02em; }
 .hint { color: var(--muted); font-size: 12.5px; line-height: 1.55; margin: 10px 0 0; }
 
+.output-field { margin: 4px 0 14px; }
+.output-label { font-size: 13px; color: var(--muted); }
+.output-field .seg { margin-top: 6px; }
+.output-field .hint { margin-top: 8px; }
+
+#morse-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+#morse-flash[hidden] { display: none !important; }
+#morse-flash.can-close { pointer-events: auto; }
+.flash-lamp {
+  width: min(78vw, 420px);
+  height: min(42vh, 280px);
+  border-radius: 28px;
+  background: #000;
+}
+#morse-flash.lit .flash-lamp {
+  background: #fff;
+  box-shadow: 0 0 64px rgba(255, 255, 255, 0.4);
+}
+.flash-pat {
+  min-height: 1.15em;
+  font-family: var(--mono);
+  font-size: clamp(28px, 8vw, 48px);
+  letter-spacing: 0.2em;
+  color: #fff;
+}
+
 .sl { display: grid; gap: 6px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
 .sl-val { float: right; color: var(--amber); font-family: var(--mono); }
 input[type="range"] {

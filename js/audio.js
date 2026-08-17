@@ -11,6 +11,8 @@ export class MorseAudio {
     this.playing = false;
     this._live = null;
     this.onPlayChange = null;
+    this.onGate = null;
+    this.onMark = null;
   }
 
   async ensure() {
@@ -41,9 +43,33 @@ export class MorseAudio {
     };
   }
 
-  /** 字符内部时元（ms） */
+  soundOn() {
+    return this.getSettings().outputSound !== false;
+  }
+
+  flashOn() {
+    return this.getSettings().outputFlash === true;
+  }
+
+  _gate(on) {
+    if (this.onGate) this.onGate(!!on);
+  }
+
+  _mark(el) {
+    if (this.onMark) this.onMark(el);
+  }
+
+  /** 字符内部时元（ms）。只开闪光时抬到 100ms，否则点划太短看不清。 */
   unitMs() {
-    return 1200 / this.settings().wpm;
+    const u = 1200 / this.settings().wpm;
+    if (this.flashOn() && !this.soundOn()) return Math.max(u, 100);
+    return u;
+  }
+
+  /** 点划之间的间隔。闪光时拉到 2 个时元，避免连续划糊成一条。 */
+  elementGapMs() {
+    const u = this.unitMs();
+    return this.flashOn() ? u * 2 : u;
   }
 
   /** 字符间隔 / 词间隔用的时元（Farnsworth） */
@@ -92,6 +118,8 @@ export class MorseAudio {
    * 按住发声（电报键）。用指数包络避免爆音。
    */
   startLiveTone() {
+    this._gate(true);
+    if (!this.soundOn()) return;
     if (this._live) return;
     if (!this.ctx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -117,6 +145,7 @@ export class MorseAudio {
   }
 
   stopLiveTone() {
+    this._gate(false);
     if (!this._live || !this.ctx) {
       this._live = null;
       return;
@@ -147,44 +176,59 @@ export class MorseAudio {
   }
 
   async playTone(durationMs) {
-    await this.ensure();
+    const useSound = this.soundOn();
+    if (useSound) await this.ensure();
     if (this.abort) return;
-    const { freq } = this.settings();
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = freq;
-    const now = this.ctx.currentTime;
-    const dur = Math.max(durationMs, 20) / 1000;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(1, now + 0.004);
-    gain.gain.setValueAtTime(1, now + Math.max(dur - 0.01, 0.006));
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(gain);
-    gain.connect(this.master);
-    osc.start(now);
-    osc.stop(now + dur + 0.01);
-    await sleep(durationMs, () => this.abort);
+    let osc = null;
+    let gain = null;
+    this._gate(true);
     try {
-      osc.disconnect();
-      gain.disconnect();
-    } catch {
-      /* noop */
+      if (useSound && this.ctx) {
+        const { freq } = this.settings();
+        osc = this.ctx.createOscillator();
+        gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        const now = this.ctx.currentTime;
+        const dur = Math.max(durationMs, 20) / 1000;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(1, now + 0.004);
+        gain.gain.setValueAtTime(1, now + Math.max(dur - 0.01, 0.006));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(now);
+        osc.stop(now + dur + 0.01);
+      }
+      await sleep(durationMs, () => this.abort);
+    } finally {
+      this._gate(false);
+      if (osc) {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {
+          /* noop */
+        }
+      }
     }
   }
 
   async playPattern(pattern) {
-    await this.ensure();
+    if (this.soundOn()) await this.ensure();
     this.abort = false;
     this._setPlaying(true);
     const u = this.unitMs();
+    const gap = this.elementGapMs();
+    this._mark("");
     try {
       for (let i = 0; i < pattern.length; i++) {
         if (this.abort) return;
         const el = pattern[i];
+        this._mark(el);
         if (el === ".") await this.playTone(u);
         else if (el === "-") await this.playTone(u * 3);
-        if (i < pattern.length - 1 && !this.abort) await sleep(u, () => this.abort);
+        if (i < pattern.length - 1 && !this.abort) await sleep(gap, () => this.abort);
       }
     } finally {
       if (!this.abort) this._setPlaying(false);
@@ -192,29 +236,33 @@ export class MorseAudio {
   }
 
   async playText(text, onChar) {
-    await this.ensure();
+    if (this.soundOn()) await this.ensure();
     this.abort = false;
     this._setPlaying(true);
     const u = this.unitMs();
+    const gap = this.elementGapMs();
     const chars = String(text).toUpperCase().split("");
     try {
       for (let i = 0; i < chars.length; i++) {
         if (this.abort) return;
         const ch = chars[i];
         if (typeof onChar === "function") onChar(i, ch);
-        if (ch === " " || ch === "\n" || ch === "\t") {
+        if (isWordSep(ch)) {
+          this._mark("");
           await sleep(this.wordGapMs(), () => this.abort);
           continue;
         }
         const code = MORSE[ch];
         if (!code) continue;
+        this._mark("");
         for (let j = 0; j < code.length; j++) {
           if (this.abort) return;
+          this._mark(code[j]);
           await this.playTone(code[j] === "." ? u : u * 3);
-          if (j < code.length - 1) await sleep(u, () => this.abort);
+          if (j < code.length - 1) await sleep(gap, () => this.abort);
         }
         const next = chars[i + 1];
-        if (next && next !== " " && next !== "\n" && next !== "\t") {
+        if (next && !isWordSep(next)) {
           await sleep(this.charGapMs(), () => this.abort);
         }
       }
@@ -222,6 +270,10 @@ export class MorseAudio {
       this._setPlaying(false);
     }
   }
+}
+
+function isWordSep(ch) {
+  return ch === " " || ch === "\n" || ch === "\t" || ch === "/";
 }
 
 function sleep(ms, isAbort) {

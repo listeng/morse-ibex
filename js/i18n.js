@@ -130,6 +130,10 @@ const ZH = {
   errorVibrateOn: "开",
   errorVibrateOff: "关",
   errorVibrateHint: "点错时震一下。仅支持 Android。",
+  output: "输出",
+  outputSound: "声音",
+  outputFlash: "屏幕闪光",
+  outputHint: "可同时开。闪光用黑底大灯跟点划，连续划会拉开间隔。可能诱发光敏不适。",
 };
 
 const EN = {
@@ -259,6 +263,10 @@ const EN = {
   errorVibrateOn: "On",
   errorVibrateOff: "Off",
   errorVibrateHint: "Buzz on a wrong tap. Android only.",
+  output: "Output",
+  outputSound: "Sound",
+  outputFlash: "Screen flash",
+  outputHint: "Both can stay on. Flash is a lamp on black, with wider gaps between dahs. May bother photosensitive users.",
 };
 
 const DICT = { zh: ZH, en: EN };

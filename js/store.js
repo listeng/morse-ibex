@@ -16,6 +16,8 @@ const DEFAULT_SETTINGS = {
   lang: "en",
   reviewMode: "srs", // srs | koch
   errorVibrate: false,
+  outputSound: true,
+  outputFlash: false,
 };
 
 function emptyTrack() {
@@ -100,6 +102,9 @@ export class Store {
   updateSettings(patch) {
     if (patch.curriculum) patch.curriculum = normalizeMethod(patch.curriculum);
     Object.assign(this.state.settings, patch);
+    if (!this.state.settings.outputSound && !this.state.settings.outputFlash) {
+      this.state.settings.outputSound = true;
+    }
     this.save();
   }
 

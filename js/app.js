@@ -28,6 +28,22 @@ import { t as tr, LANGS } from "./i18n.js";
 const store = new Store();
 const audio = new MorseAudio(() => store.settings);
 const root = document.getElementById("app");
+const flashEl = document.createElement("div");
+flashEl.id = "morse-flash";
+flashEl.hidden = true;
+flashEl.setAttribute("aria-hidden", "true");
+const flashLamp = document.createElement("div");
+flashLamp.className = "flash-lamp";
+const flashPatEl = document.createElement("div");
+flashPatEl.className = "flash-pat";
+flashEl.append(flashLamp, flashPatEl);
+document.body.append(flashEl);
+
+let flashSession = false;
+let flashClosing = false;
+let flashPat = "";
+let flashLeaveTimer = 0;
+let wakeLock = null;
 
 let tab = "levels";
 let quiz = null;
@@ -45,6 +61,7 @@ function on(fn) {
 
 function clean() {
   audio.stop();
+  hideFlash();
   for (const fn of teardowns) {
     try {
       fn();
@@ -1525,6 +1542,35 @@ function renderSettings() {
       slider(t("volume"), "s-vol", 0, 100, Math.round(s.volume * 100), (v) =>
         store.updateSettings({ volume: v / 100 })
       ),
+      h("div", { class: "output-field" },
+        h("span", { class: "output-label" }, t("output")),
+        h(
+          "div",
+          { class: "seg" },
+          [
+            ["outputSound", t("outputSound")],
+            ["outputFlash", t("outputFlash")],
+          ].map(([key, label]) =>
+            h(
+              "button",
+              {
+                class: `seg-btn ${s[key] ? "on" : ""}`,
+                type: "button",
+                "aria-pressed": s[key] ? "true" : "false",
+                onclick: () => {
+                  const next = !s[key];
+                  store.updateSettings({ [key]: next });
+                  if (key === "outputFlash" && store.settings.outputFlash) previewFlash();
+                  if (!store.settings.outputFlash) hideFlash();
+                  route();
+                },
+              },
+              label
+            )
+          )
+        ),
+        h("p", { class: "hint" }, t("outputHint"))
+      ),
       h("button", { class: "btn", type: "button", onclick: testTone }, t("testCq"))
     ),
     h(
@@ -1575,7 +1621,116 @@ async function testTone() {
   await audio.playText("CQ DE IBX");
 }
 
+function hideFlash() {
+  clearTimeout(flashLeaveTimer);
+  flashLeaveTimer = 0;
+  flashSession = false;
+  flashClosing = false;
+  flashPat = "";
+  flashPatEl.textContent = "";
+  flashEl.hidden = true;
+  flashEl.classList.remove("lit", "can-close");
+  releaseWakeLock();
+}
+
+function enterFlash() {
+  if (!flashClosing) {
+    clearTimeout(flashLeaveTimer);
+    flashLeaveTimer = 0;
+  }
+  flashEl.hidden = false;
+  acquireWakeLock();
+}
+
+function scheduleLeaveFlash(ms = 200) {
+  clearTimeout(flashLeaveTimer);
+  flashEl.classList.add("can-close");
+  flashLeaveTimer = setTimeout(() => {
+    flashLeaveTimer = 0;
+    if (!audio.playing) hideFlash();
+  }, ms);
+}
+
+function setFlashMark(el) {
+  if (!el) flashPat = "";
+  else flashPat += el;
+  flashPatEl.textContent = prettyMorse(flashPat);
+}
+
+function setFlashSession(playing) {
+  if (!store.settings.outputFlash) {
+    hideFlash();
+    return;
+  }
+  if (playing) {
+    flashClosing = false;
+    flashSession = true;
+    flashEl.classList.remove("can-close");
+    enterFlash();
+    flashEl.classList.remove("lit");
+    return;
+  }
+  flashSession = false;
+  flashClosing = true;
+  flashEl.classList.remove("lit");
+  scheduleLeaveFlash(200);
+}
+
+function setFlashGate(on) {
+  if (!store.settings.outputFlash) {
+    hideFlash();
+    return;
+  }
+  if (on) {
+    if (flashClosing && !audio.playing) return;
+    enterFlash();
+    flashEl.classList.add("lit");
+    return;
+  }
+  flashEl.classList.remove("lit");
+  if (!flashSession && !audio.playing && !flashClosing) {
+    scheduleLeaveFlash(Math.max(400, audio.charGapMs()));
+  }
+}
+
+function previewFlash() {
+  enterFlash();
+  flashEl.classList.add("lit");
+  scheduleLeaveFlash(220);
+}
+
+async function acquireWakeLock() {
+  if (wakeLock || !navigator.wakeLock?.request) return;
+  try {
+    wakeLock = await navigator.wakeLock.request("screen");
+    wakeLock.addEventListener("release", () => {
+      wakeLock = null;
+    });
+  } catch {
+    wakeLock = null;
+  }
+}
+
+function releaseWakeLock() {
+  if (!wakeLock) return;
+  wakeLock.release().catch(() => {});
+  wakeLock = null;
+}
+
 /* ---------------- boot ---------------- */
+
+audio.onPlayChange = setFlashSession;
+audio.onGate = setFlashGate;
+audio.onMark = setFlashMark;
+
+flashEl.addEventListener("click", () => {
+  if (!audio.playing) hideFlash();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) releaseWakeLock();
+  else if (flashSession) acquireWakeLock();
+});
 
 window.addEventListener("hashchange", route);
 window.addEventListener("pointerdown", () => audio.ensure(), { once: true });
