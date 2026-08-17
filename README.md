@@ -73,8 +73,9 @@ js/data.js              codebook, curricula, word lists
 js/store.js             progress, settings, SRS, miss bank (localStorage)
 js/i18n.js              zh / en strings
 icons/icon.svg          icon
+fonts/                  Sora + JetBrains Mono (OFL, local woff2)
 ```
 
-No build step, no framework. Storage key is `morse-ibex-v1`. Resetting progress clears levels and stats; settings stay.
+No build step, no framework, no CDN. Storage key is `morse-ibex-v1`. Resetting progress clears levels and stats; settings stay.
 
 73.

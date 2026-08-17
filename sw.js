@@ -1,4 +1,4 @@
-const CACHE = "morse-ibex-v3";
+const CACHE = "morse-ibex-v4";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,6 +11,10 @@ const ASSETS = [
   "./js/i18n.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
+  "./fonts/sora-latin.woff2",
+  "./fonts/sora-latin-ext.woff2",
+  "./fonts/jetbrains-mono-latin.woff2",
+  "./fonts/jetbrains-mono-latin-ext.woff2",
 ];
 
 self.addEventListener("install", (e) => {

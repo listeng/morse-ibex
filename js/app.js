@@ -837,9 +837,13 @@ function renderListen() {
     kbPage: "letters",
     typed: "",
     paramsOpen: false,
+    tx: "CQ DE IBX",
+    kind: "copy",
   };
   if (listenSession.typed == null) listenSession.typed = "";
   if (!listenSession.kbPage) listenSession.kbPage = "letters";
+  if (listenSession.tx == null) listenSession.tx = "CQ DE IBX";
+  if (listenSession.kind !== "text") listenSession.kind = "copy";
 
   const page = h("div", { class: "page listen-page" });
   const fold = h("details", { class: "panel fold" });
@@ -864,42 +868,63 @@ function renderListen() {
       store.updateSettings({ freq: v });
       const meta = fold.querySelector(".fold-meta");
       if (meta) meta.textContent = `${store.settings.wpm} WPM · ${v} Hz`;
-    }),
-    h(
-      "div",
-      { class: "seg fold-seg" },
-      [
-        ["letters", t("randLetters")],
-        ["words", t("commonWords")],
-        ["q", t("qCodes")],
-        ["digits", t("digitsPunct")],
-      ].map(([id, label]) =>
-        h(
-          "button",
-          {
-            class: `seg-btn listen-mode ${listenSession.mode === id ? "on" : ""}`,
-            type: "button",
-            "data-mode": id,
-            onclick: () => {
-              listenSession.mode = id;
-              for (const b of fold.querySelectorAll(".listen-mode")) {
-                b.classList.toggle("on", b.getAttribute("data-mode") === id);
-              }
-            },
-          },
-          label
-        )
+    })
+  );
+
+  const kindSeg = h(
+    "div",
+    { class: "seg listen-kind" },
+    [
+      ["copy", t("listenCopy")],
+      ["text", t("textPlay")],
+    ].map(([id, label]) =>
+      h(
+        "button",
+        {
+          class: `seg-btn ${listenSession.kind === id ? "on" : ""}`,
+          type: "button",
+          "data-kind": id,
+          onclick: () => setListenKind(id),
+        },
+        label
       )
     )
   );
 
-  const kbHost = h("div", { class: "listen-kb", id: "listen-kb" });
-  page.append(
-    topbar({ title: t("freeListen"), sub: t("cwCopy") }),
-    fold,
+  const sourceSeg = h(
+    "div",
+    { class: "seg" },
+    [
+      ["letters", t("randLetters")],
+      ["words", t("commonWords")],
+      ["q", t("qCodes")],
+      ["digits", t("digitsPunct")],
+    ].map(([id, label]) =>
+      h(
+        "button",
+        {
+          class: `seg-btn listen-mode ${listenSession.mode === id ? "on" : ""}`,
+          type: "button",
+          "data-mode": id,
+          onclick: () => {
+            listenSession.mode = id;
+            for (const b of sourceSeg.querySelectorAll(".listen-mode")) {
+              b.classList.toggle("on", b.getAttribute("data-mode") === id);
+            }
+          },
+        },
+        label
+      )
+    )
+  );
+
+  const copyPane = h(
+    "div",
+    { class: "listen-pane", id: "listen-copy" },
     h(
       "section",
       { class: "panel listen-board" },
+      sourceSeg,
       h("div", { class: "copy-target", id: "copy-face" }, listenSession.revealed ? listenSession.text || "—" : "····"),
       h("div", { class: `copy-input ${listenSession.typed ? "" : "placeholder"}`, id: "copy-in" }, listenSession.typed || t("typeWhat")),
       h(
@@ -909,9 +934,69 @@ function renderListen() {
         h("button", { class: "btn", type: "button", onclick: replayCopy }, t("replay")),
         h("button", { class: "btn", type: "button", onclick: checkCopy }, t("check"))
       )
-    ),
+    )
+  );
+
+  const textPane = h(
+    "div",
+    { class: "listen-pane", id: "listen-text" },
+    h(
+      "section",
+      { class: "panel text-play" },
+      h(
+        "textarea",
+        {
+          class: "text-play-in",
+          id: "text-play-in",
+          rows: "4",
+          placeholder: t("textPlayPh"),
+          spellcheck: "false",
+          autocapitalize: "characters",
+          autocomplete: "off",
+          oninput: (e) => {
+            listenSession.tx = e.target.value;
+            paintTxPreview();
+          },
+        },
+        listenSession.tx || ""
+      ),
+      h("div", { class: "text-play-code", id: "text-play-code" }),
+      h(
+        "div",
+        { class: "row-btns" },
+        h(
+          "button",
+          { class: "btn primary", type: "button", id: "text-play-btn", onclick: toggleTypedText },
+          t("play")
+        )
+      )
+    )
+  );
+
+  const kbHost = h("div", { class: "listen-kb", id: "listen-kb" });
+
+  function setListenKind(id) {
+    listenSession.kind = id === "text" ? "text" : "copy";
+    audio.stop();
+    const isCopy = listenSession.kind === "copy";
+    copyPane.hidden = !isCopy;
+    textPane.hidden = isCopy;
+    kbHost.hidden = !isCopy;
+    for (const b of kindSeg.querySelectorAll(".seg-btn")) {
+      b.classList.toggle("on", b.getAttribute("data-kind") === listenSession.kind);
+    }
+    if (!isCopy) paintTxPreview();
+  }
+
+  page.append(
+    topbar({ title: t("freeListen"), sub: t("cwCopy") }),
+    kindSeg,
+    fold,
+    copyPane,
+    textPane,
     kbHost
   );
+  setListenKind(listenSession.kind);
 
   const paintKb = () => {
     kbHost.innerHTML = "";
@@ -928,8 +1013,18 @@ function renderListen() {
     );
   };
   paintKb();
+  queueMicrotask(() => paintTxPreview());
+  audio.onPlayChange = (v) => {
+    const btn = document.getElementById("text-play-btn");
+    if (btn) btn.textContent = v ? t("stop") : t("play");
+    if (!v) paintTxPreview(-1);
+  };
+  on(() => {
+    audio.onPlayChange = null;
+  });
 
   const onKey = (e) => {
+    if (listenSession.kind === "text") return;
     if (e.target.closest("input, textarea")) return;
     if (e.key === "Backspace") {
       e.preventDefault();
@@ -1011,6 +1106,53 @@ async function replayCopy() {
   await audio.ensure();
   audio.abort = false;
   await audio.playText(listenSession.text);
+}
+
+function txChars() {
+  return String(listenSession?.tx || document.getElementById("text-play-in")?.value || "").toUpperCase();
+}
+
+function paintTxPreview(activeIdx = -1) {
+  const el = document.getElementById("text-play-code");
+  if (!el) return;
+  el.innerHTML = "";
+  const chars = txChars().split("");
+  if (!chars.some((ch) => ch.trim())) {
+    el.append(h("span", { class: "faint" }, "—"));
+    return;
+  }
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    const code =
+      ch === " " || ch === "\n" || ch === "\t" ? "/" : prettyMorse(MORSE[ch] || "");
+    el.append(
+      h(
+        "span",
+        { class: `tx-ch${i === activeIdx ? " on" : ""}${code ? "" : " miss"}` },
+        code || "¿"
+      )
+    );
+  }
+}
+
+async function toggleTypedText() {
+  const btn = document.getElementById("text-play-btn");
+  if (audio.playing) {
+    audio.stop();
+    if (btn) btn.textContent = t("play");
+    paintTxPreview(-1);
+    return;
+  }
+  const raw = txChars();
+  if (!raw.trim()) return;
+  listenSession.tx = document.getElementById("text-play-in")?.value || raw;
+  audio.stop();
+  await audio.ensure();
+  audio.abort = false;
+  if (btn) btn.textContent = t("stop");
+  await audio.playText(raw, (i) => paintTxPreview(i));
+  if (btn) btn.textContent = t("play");
+  if (!audio.abort) paintTxPreview(-1);
 }
 
 function checkCopy() {

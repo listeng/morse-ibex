@@ -191,7 +191,7 @@ export class MorseAudio {
     }
   }
 
-  async playText(text) {
+  async playText(text, onChar) {
     await this.ensure();
     this.abort = false;
     this._setPlaying(true);
@@ -201,7 +201,8 @@ export class MorseAudio {
       for (let i = 0; i < chars.length; i++) {
         if (this.abort) return;
         const ch = chars[i];
-        if (ch === " ") {
+        if (typeof onChar === "function") onChar(i, ch);
+        if (ch === " " || ch === "\n" || ch === "\t") {
           await sleep(this.wordGapMs(), () => this.abort);
           continue;
         }
@@ -213,7 +214,9 @@ export class MorseAudio {
           if (j < code.length - 1) await sleep(u, () => this.abort);
         }
         const next = chars[i + 1];
-        if (next && next !== " ") await sleep(this.charGapMs(), () => this.abort);
+        if (next && next !== " " && next !== "\n" && next !== "\t") {
+          await sleep(this.charGapMs(), () => this.abort);
+        }
       }
     } finally {
       this._setPlaying(false);

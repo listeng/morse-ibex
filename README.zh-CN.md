@@ -73,8 +73,9 @@ js/data.js              码表、课表、词库
 js/store.js             进度、设置、SRS、错题库（localStorage）
 js/i18n.js              中英文本
 icons/icon.svg          图标
+fonts/                  Sora + JetBrains Mono（OFL，本地 woff2）
 ```
 
-无构建步骤、无框架依赖。进度键名 `morse-ibex-v1`，重置学习进度会清关卡与统计，设置会保留。
+无构建步骤、无框架、无 CDN。进度键名 `morse-ibex-v1`，重置学习进度会清关卡与统计，设置会保留。
 
 73.
