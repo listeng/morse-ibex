@@ -789,16 +789,19 @@ input[type="range"]::-webkit-slider-thumb {
 .dict-ch { font-family: var(--mono); font-size: 22px; font-weight: 700; }
 .dict-code { font-family: var(--mono); color: var(--amber); letter-spacing: 0.12em; font-size: 13px; }
 .dict-acc { color: var(--faint); font-size: 11px; }
-.dict-grid.phrases { grid-template-columns: 1fr 1fr; }
+.dict-grid.phrases { grid-template-columns: 1fr 1fr; min-width: 0; }
 .dict-tile.phrase {
   justify-items: start;
   text-align: left;
   padding: 12px 14px;
   gap: 5px;
+  min-width: 0;
+  overflow: hidden;
 }
 .dict-tile.phrase .dict-ch { font-size: 16px; }
 .dict-tile.phrase .dict-code {
   width: 100%;
+  max-width: 100%;
   font-size: 12px;
   letter-spacing: 0.08em;
   word-break: normal;
@@ -810,9 +813,10 @@ input[type="range"]::-webkit-slider-thumb {
   align-items: baseline;
   column-gap: 0.35em;
   row-gap: 0.15em;
+  max-width: 100%;
 }
-.morse-word { white-space: nowrap; }
-.morse-sep { color: var(--faint); flex: 0 0 auto; }
+.morse-letter { white-space: nowrap; }
+.morse-sep, .morse-gap { color: var(--faint); flex: 0 0 auto; }
 .dict-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dict-tag {
   font-size: 10px;

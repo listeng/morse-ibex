@@ -588,12 +588,10 @@ function morseLine(item) {
   const nodes = [];
   words.forEach((word, i) => {
     if (i) nodes.push(h("span", { class: "morse-sep" }, "/"));
-    const bits = [];
     String(word).split(LETTER_GAP).forEach((part, j) => {
-      if (j) bits.push(h("span", { class: "morse-gap" }, LETTER_GAP));
-      if (part) bits.push(part);
+      if (j) nodes.push(h("span", { class: "morse-gap" }, LETTER_GAP));
+      if (part) nodes.push(h("span", { class: "morse-letter" }, part));
     });
-    nodes.push(h("span", { class: "morse-word" }, ...bits));
   });
   return nodes;
 }
