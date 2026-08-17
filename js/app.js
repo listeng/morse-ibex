@@ -653,6 +653,15 @@ function cssEscape(ch) {
   return window.CSS?.escape?.(ch) || ch.replace(/"/g, '\\"');
 }
 
+function vibrateError() {
+  if (!store.settings.errorVibrate) return;
+  try {
+    navigator.vibrate?.(50);
+  } catch {
+    /* ignore */
+  }
+}
+
 function handleAnswer(ok, pickVal) {
   const step = quiz.steps[quiz.i];
   if (ok) {
@@ -668,6 +677,7 @@ function handleAnswer(ok, pickVal) {
   }
 
   quiz.misses = (quiz.misses || 0) + 1;
+  vibrateError();
   if (step.scored && !quiz.recorded) {
     const ms = performance.now() - quiz.qStart;
     store.recordChar(step.ch, false, ms);
@@ -1476,6 +1486,34 @@ function renderSettings() {
         )
       ),
       h("p", { class: "hint" }, s.reviewMode === "koch" ? t("reviewKochHint") : t("reviewSrsHint"))
+    ),
+    h(
+      "section",
+      { class: "panel" },
+      h("h3", {}, t("errorVibrate")),
+      h(
+        "div",
+        { class: "seg" },
+        [
+          [true, t("errorVibrateOn")],
+          [false, t("errorVibrateOff")],
+        ].map(([on, label]) =>
+          h(
+            "button",
+            {
+              class: `seg-btn ${s.errorVibrate === on ? "on" : ""}`,
+              type: "button",
+              onclick: () => {
+                store.updateSettings({ errorVibrate: on });
+                if (on) vibrateError();
+                route();
+              },
+            },
+            label
+          )
+        )
+      ),
+      h("p", { class: "hint" }, t("errorVibrateHint"))
     ),
     h(
       "section",

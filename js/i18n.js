@@ -126,6 +126,10 @@ const ZH = {
   srsTitle: "记忆曲线",
   srsDue: "{n} 个字符到期该复习",
   srsNone: "没有到期复习",
+  errorVibrate: "错答震动",
+  errorVibrateOn: "开",
+  errorVibrateOff: "关",
+  errorVibrateHint: "点错时震一下。仅支持 Android。",
 };
 
 const EN = {
@@ -251,6 +255,10 @@ const EN = {
   srsTitle: "Memory curve",
   srsDue: "{n} characters are due",
   srsNone: "Nothing due for review",
+  errorVibrate: "Error haptic",
+  errorVibrateOn: "On",
+  errorVibrateOff: "Off",
+  errorVibrateHint: "Buzz on a wrong tap. Android only.",
 };
 
 const DICT = { zh: ZH, en: EN };

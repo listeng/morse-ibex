@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   curriculum: "koch", // koch | et
   lang: "en",
   reviewMode: "srs", // srs | koch
+  errorVibrate: false,
 };
 
 function emptyTrack() {
