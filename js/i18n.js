@@ -178,7 +178,7 @@ const EN = {
   srsMix: "{due} due · {miss} misses",
   kochReviewOn: "Koch full-set review is on",
   exitConfirm: "Leave this level? Progress will not be saved.",
-}
+
   notFound: "Level not found",
   lockedLevel: "Still locked",
   resultTitle: "Results",
