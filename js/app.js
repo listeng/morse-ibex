@@ -208,7 +208,18 @@ function topbar({ title, sub, back, action }) {
           { class: "icon-btn", type: "button", onclick: back, "aria-label": t("back") },
           icon("close")
         )
-      : h("div", { class: "brand" }, h("span", { class: "brand-mark" }, "··−"), h("span", {}, "Morse Ibex")),
+      : h(
+          "div",
+          { class: "brand" },
+          h(
+            "span",
+            { class: "brand-mark" },
+            h("span", {}, prettyMorse(MORSE.M)),
+            h("span", { class: "brand-sep" }, "/"),
+            h("span", {}, prettyMorse(MORSE.I))
+          ),
+          h("span", {}, "Morse Ibex")
+        ),
     h(
       "div",
       { class: "topbar-mid" },

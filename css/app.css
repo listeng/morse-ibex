@@ -118,23 +118,36 @@ body::before {
 .topbar > :last-child { justify-self: end; }
 .brand {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
   font-weight: 700;
   letter-spacing: -0.03em;
-  font-size: 15px;
+  font-size: 13px;
+  line-height: 1.15;
   min-width: 0;
 }
 .brand > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 100%;
 }
 .brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
   color: var(--amber);
   font-family: var(--mono);
   font-weight: 500;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+}
+.brand-mark > span { letter-spacing: 0.14em; }
+.brand-sep {
+  letter-spacing: 0;
+  color: var(--faint);
+  font-weight: 400;
 }
 .topbar-mid { justify-self: center; text-align: center; }
 .topbar-title { font-weight: 650; letter-spacing: -0.03em; }
