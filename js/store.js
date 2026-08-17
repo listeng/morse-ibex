@@ -24,6 +24,16 @@ function emptyTrack() {
   return { unlocked: 1, levels: {} };
 }
 
+/** Old builds stored `due` as a Date.now() timestamp (~1.7e12). */
+function migrateSrs(srs, sessions) {
+  const out = {};
+  for (const [ch, row] of Object.entries(srs)) {
+    if (!row || typeof row !== "object") continue;
+    out[ch] = (row.due || 0) > 1e10 ? { ...row, due: sessions } : row;
+  }
+  return out;
+}
+
 function emptyState() {
   return {
     settings: { ...DEFAULT_SETTINGS },
@@ -68,15 +78,17 @@ export class Store {
         };
       }
 
+      const sessions = data.sessions || 0;
+      const srs = migrateSrs(data.srs || {}, sessions);
       return {
         ...emptyState(),
         ...data,
         settings,
         progress,
         charStats: data.charStats || {},
-        srs: data.srs || {},
+        srs,
         missBank: data.missBank || {},
-        sessions: data.sessions || 0,
+        sessions,
       };
     } catch {
       return emptyState();
@@ -133,38 +145,50 @@ export class Store {
     return normalizeLang(this.state.settings.lang);
   }
 
-  /* Ebbinghaus / Leitner boxes: 0 now, then 1d 3d 7d 16d 35d */
+  /* Leitner boxes in completed lessons: 1, 3, 7, 16, 35 */
   _intervals() {
-    const d = 24 * 60 * 60 * 1000;
-    return [0, 1 * d, 3 * d, 7 * d, 16 * d, 35 * d];
+    return [0, 1, 3, 7, 16, 35];
+  }
+
+  _clock() {
+    return this.state.sessions || 0;
   }
 
   getSrs(ch) {
     const k = String(ch).toUpperCase();
-    return this.state.srs[k] || { box: 0, due: 0, streak: 0, lapses: 0 };
+    return this.state.srs[k] || { box: 0, due: 0, streak: 0, lapses: 0, seen: -1 };
   }
 
   reviewChar(ch, ok) {
     const k = String(ch).toUpperCase();
-    const now = Date.now();
+    const clock = this._clock();
     const cur = this.getSrs(k);
     const iv = this._intervals();
     let box = cur.box || 0;
     if (ok) {
-      box = Math.min(iv.length - 1, box + 1);
-      this.state.srs[k] = {
-        box,
-        due: now + iv[box],
-        streak: (cur.streak || 0) + 1,
-        lapses: cur.lapses || 0,
-      };
+      if (cur.seen === clock && box > 0) {
+        this.state.srs[k] = {
+          ...cur,
+          streak: (cur.streak || 0) + 1,
+          seen: clock,
+        };
+      } else {
+        box = Math.min(iv.length - 1, box + 1);
+        this.state.srs[k] = {
+          box,
+          due: clock + iv[box],
+          streak: (cur.streak || 0) + 1,
+          lapses: cur.lapses || 0,
+          seen: clock,
+        };
+      }
     } else {
-      box = 0;
       this.state.srs[k] = {
-        box,
-        due: now + 10 * 60 * 1000,
+        box: 0,
+        due: clock + 1,
         streak: 0,
         lapses: (cur.lapses || 0) + 1,
+        seen: clock,
       };
     }
     this.save();
@@ -172,13 +196,13 @@ export class Store {
   }
 
   dueChars(pool, limit = 6) {
-    const now = Date.now();
+    const clock = this._clock();
     const rows = (pool || Object.keys(this.state.srs))
       .map((ch) => {
         const s = this.getSrs(ch);
         return { ch, due: s.due || 0, box: s.box || 0 };
       })
-      .filter((r) => r.due <= now)
+      .filter((r) => r.due <= clock)
       .sort((a, b) => a.due - b.due || a.box - b.box);
     return rows.slice(0, limit).map((r) => r.ch);
   }

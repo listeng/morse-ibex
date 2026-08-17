@@ -348,7 +348,7 @@ function modeBtn(label, rec, onclick) {
   );
 }
 
-/* ---------------- Lesson builder (Koch + Ebbinghaus) ---------------- */
+/* ---------------- Lesson builder (Koch + session SRS) ---------------- */
 
 function buildLesson(levelId) {
   if (levelId === "weak") {
