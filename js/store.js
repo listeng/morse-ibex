@@ -14,7 +14,7 @@ const DEFAULT_SETTINGS = {
   ditMs: 0, // 0 = 跟随 WPM
   curriculum: "koch", // koch | et
   lang: "en",
-  reviewMode: "srs", // srs | koch
+  reviewMode: "koch", // koch | srs
   errorVibrate: false,
   outputSound: true,
   outputFlash: false,

@@ -1485,8 +1485,8 @@ function renderSettings() {
         "div",
         { class: "seg" },
         [
-          ["srs", t("reviewSrs")],
           ["koch", t("reviewKoch")],
+          ["srs", t("reviewSrs")],
         ].map(([id, label]) =>
           h(
             "button",
