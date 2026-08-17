@@ -1,4 +1,4 @@
-const CACHE = "morse-ibex-v4";
+const CACHE = "morse-ibex-v6";
 const ASSETS = [
   "./",
   "./index.html",
